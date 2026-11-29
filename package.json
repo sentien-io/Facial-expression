@@ -1,16 +1,74 @@
 {
-  "name": "fingerpose-testbench",
+  "name": "facial-expression-capture",
   "version": "1.0.0",
-  "private": true,
-  "description": "Conversation reactions: hand gestures, facial expressions and head movements to emoji, in the browser",
-  "type": "module",
-  "main": "actions/index.js",
-  "scripts": {
-    "start": "node server.js",
-    "test": "node --test test/*.test.js"
+  "description": "Facial expression capture by Sentien.io: deliberate reactions on camera (face, head and hands) to one emoji each, in the browser or as a desktop app.",
+  "keywords": ["facial expression", "emoji", "reactions", "gesture", "mediapipe", "gaze", "webcam"],
+  "author": "Masum Hasan",
+  "license": "Apache-2.0",
+  "homepage": "https://sentien.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sentien-io/Facial-expression.git"
   },
-  "license": "MIT",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "postinstall": "node scripts/fetch-models.mjs",
+    "models": "node scripts/fetch-models.mjs",
+    "start": "node scripts/serve.mjs",
+    "desktop": "electron .",
+    "test": "node --test",
+    "build:win": "electron-builder --win portable --publish never",
+    "build:mac": "electron-builder --mac dmg --publish never",
+    "build:linux": "electron-builder --linux AppImage --publish never"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.14"
+  },
+  "devDependencies": {
+    "electron": "45.3.2",
+    "electron-builder": "26.18.1"
+  },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
+  },
+  "build": {
+    "appId": "io.sentien.facial-expression-capture",
+    "productName": "Facial Expression Capture",
+    "copyright": "Copyright © 2026 Sentien.io",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "desktop/**",
+      "app/**",
+      "src/**",
+      "models/**",
+      "LICENSE",
+      "NOTICE",
+      "package.json"
+    ],
+    "win": {
+      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "FacialExpressionCapture-${version}.exe"
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.utilities",
+      "extendInfo": {
+        "NSCameraUsageDescription": "The camera is used to recognise your reactions. Nothing leaves this computer."
+      }
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Utility"
+    }
   }
 }

@@ -1,0 +1,13 @@
+Facial Expression Capture
+Facial expression capture by Sentien.io (https://sentien.io)
+Copyright 2026 Sentien.io
+Author: Masum Hasan
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It uses, without modification:
+- MediaPipe Tasks Vision (@mediapipe/tasks-vision 0.10.14) and the MediaPipe Hand
+  Landmarker and Face Landmarker models, Copyright Google LLC, Apache License 2.0.
+  https://github.com/google-ai-edge/mediapipe
+- The desktop app is built with Electron (MIT License, Copyright the Electron
+  contributors) and electron-builder (MIT License).

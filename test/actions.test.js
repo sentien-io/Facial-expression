@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ActionRecognizer, Oscillation, Baseline } from '../actions/index.js';
+import { ReactionRecognizer } from '../src/index.js';
+import { Oscillation, Baseline } from '../src/signals.js';
 import {
   simulate,
   conversation,
@@ -41,13 +42,14 @@ function calm(seed = 7) {
       yaw: y(t) + (over.yaw ?? 0),
       roll: over.roll ?? 0,
       drop: over.drop ?? 0,
+      ...(over.gaze ? { gaze: over.gaze } : {}),
     };
   };
 }
 
 // run a scenario; action window starts at 3 s
 function run({ ms = 8000, face, hands, setup } = {}) {
-  const rec = new ActionRecognizer();
+  const rec = new ReactionRecognizer();
   setup?.(rec);
   const base = calm();
   const { events } = simulate(rec, {
@@ -73,7 +75,7 @@ const finalNames = (ev) => {
 // ---------------------------------------------------------------------------
 test('natural conversation (talking, blinks, glances, gesturing) produces no actions', () => {
   for (const seed of [11, 12, 13, 14]) {
-    const rec = new ActionRecognizer();
+    const rec = new ReactionRecognizer();
     const c = conversation(seed);
     const { events } = simulate(rec, { durationMs: 120000, frame: c.frame });
     assert.deepEqual(names(events), [], `seed ${seed}: ${events.map((e) => e.t + e.emoji).join(' ')}`);
@@ -313,7 +315,8 @@ test('a pose flashed too briefly, or while the hand is moving, is not reported',
 });
 
 test('hand gestures made while turned away from the camera are not reactions', () => {
-  const ev = run({ face: () => ({ yaw: 50 }), hands: (t) => (t >= 2500 && t <= 5000 ? [placeHand(thumbHand(true), { at: AT })] : []) });
+  // turned to someone beside the laptop, looking at them
+  const ev = run({ face: () => ({ yaw: 50, gaze: [90, 5] }), hands: (t) => (t >= 2500 && t <= 5000 ? [placeHand(thumbHand(true), { at: AT })] : []) });
   assert.deepEqual(names(ev), []);
   assert.deepEqual(names(run({ face: null, hands: (t) => (t >= 2500 && t <= 5000 ? [placeHand(thumbHand(true), { at: AT })] : []) })), []);
 });

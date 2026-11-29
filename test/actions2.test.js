@@ -1,7 +1,7 @@
 // Round 2: granular smiles, negative expressions, sensitivity, new gestures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ActionRecognizer } from '../actions/index.js';
+import { ReactionRecognizer } from '../src/index.js';
 import {
   simulate,
   rng,
@@ -45,7 +45,7 @@ function calm(seed = 7) {
 }
 
 function run({ ms = 8000, face, hands } = {}) {
-  const rec = new ActionRecognizer();
+  const rec = new ReactionRecognizer();
   const base = calm();
   const { events } = simulate(rec, {
     durationMs: ms,
@@ -402,7 +402,7 @@ test('talking with the lips (jaw nearly still) is talking: smiles and nods made 
 // round 5: waves, palm vs back, salute, Vulcan salute
 // ---------------------------------------------------------------------------
 function runAt(fps, { ms = 8000, face, hands } = {}) {
-  const rec = new ActionRecognizer();
+  const rec = new ReactionRecognizer();
   const base = calm();
   const { events } = simulate(rec, { durationMs: ms, fps, frame: (t) => ({ face: base(t, face?.(t) ?? {}), hands: hands?.(t) ?? [] }) });
   return events;
@@ -499,4 +499,17 @@ test('laughing vs yawning: laughter grows out of a smile with the eyes open; a y
   // a wide smile with the jaw held open and the eyes closing: not a yawn
   const wide = (t) => ({ bs: { ...yawn(t).bs, ...smileBS(0.4 * k(t)) } });
   assert.ok(!names(run({ face: wide })).includes('yawn'));
+});
+
+test('head bobbing while a hand waves beside the face is not a nod (the wave still counts)', () => {
+  const ev = run({
+    face: (t) => ({ pitch: sine(t, 3000, 4600, 4, 2.5) }),
+    hands: (t) => (t >= 2500 && t <= 5000 ? [placeHand(handPoints(POSES.open), { at: [0.72 + 0.06 * Math.sin((2 * Math.PI * 2.5 * t) / 1000), 0.55] })] : []),
+  });
+  assert.deepEqual(names(ev), ['wave']);
+});
+
+test('a single quick chin lift (head up, then back down) is not a nod; the same movement downwards is', () => {
+  assert.deepEqual(names(run({ face: (t) => ({ pitch: -sine(t, 3000, 3400, 5.5, 1.25) }) })), []);
+  assert.deepEqual(names(run({ face: (t) => ({ pitch: sine(t, 3000, 3400, 5.5, 1.25) }) })), ['nod']);
 });

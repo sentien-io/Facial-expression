@@ -1,8 +1,8 @@
 // Simulator for the action recognizer: MediaPipe-shaped face/hand results on a
 // timeline, plus a conversation-noise generator.
-import { facepose } from '../emoji/index.js';
+import { BLENDSHAPES } from '../src/face/pose.js';
+import { headAxes, eyeRay, irisFor } from '../src/face/gaze.js';
 
-const { BLENDSHAPES } = facepose;
 export const W = 640;
 export const H = 480;
 
@@ -76,8 +76,14 @@ function matrix(pitch = 0, yaw = 0, roll = 0) {
 
 export const FACE_BOX = [0.36, 0.15, 0.64, 0.6];
 
-// face box in normalized coords; `drop` moves the face down (head lowering)
-export function faceResult({ bs = {}, pitch = 0, yaw = 0, roll = 0, box = FACE_BOX, drop = 0 } = {}) {
+// Where a simulated person looks by default: the middle of a laptop screen
+// (cm in the screen's plane: x right in the camera image, y down from the camera).
+export const SCREEN_MIDDLE = [0, 11];
+
+// face box in normalized coords; `drop` moves the face down (head lowering);
+// `gaze` is the point the eyes look at (the eyes turn to it, up to 35 deg);
+// `eyeBias` (deg) is a personal offset of where the iris sits
+export function faceResult({ bs = {}, pitch = 0, yaw = 0, roll = 0, box = FACE_BOX, drop = 0, gaze = SCREEN_MIDDLE, eyeBias = [0, 0] } = {}) {
   const [x0, y00, x1, y10] = box;
   const y0 = y00 + drop;
   const y1 = y10 + drop;
@@ -96,12 +102,50 @@ export function faceResult({ bs = {}, pitch = 0, yaw = 0, roll = 0, box = FACE_B
   lm[234] = { x: x0, y: (y0 + y1) / 2, z: 0 };
   lm[454] = { x: x1, y: (y0 + y1) / 2, z: 0 };
   void cx;
+  const m = matrix(pitch, yaw, roll);
+  placeEyes(lm, m, box, gaze, eyeBias);
   const scores = { ...NEUTRAL, ...bs };
   return {
     faceLandmarks: [lm],
     faceBlendshapes: [{ categories: BLENDSHAPES.map((n) => ({ categoryName: n, score: clamp01(scores[n] ?? 0.02) })) }],
-    facialTransformationMatrixes: [matrix(pitch, yaw, roll)],
+    facialTransformationMatrixes: [m],
   };
+}
+
+// eye corners (33/133, 362/263) around the eye centres, irises (468, 473) turned
+// towards the gaze point
+function placeEyes(lm, m, box, gaze, eyeBias) {
+  const axes = headAxes(m);
+  const n2 = (v) => {
+    const l = Math.hypot(v[0], v[1]) || 1;
+    return [v[0] / l, v[1] / l];
+  };
+  const r2 = n2(axes.right);
+  const d2 = n2(axes.down);
+  const ew = 0.2 * (box[2] - box[0]) * W; // eye width, px
+  const eyes = [
+    [lm[159], 33, 133, 468],
+    [lm[386], 362, 263, 473],
+  ];
+  const at = (px) => ({ x: px[0] / W, y: px[1] / H, z: 0 });
+  for (const [c, a, b] of eyes) {
+    const mid = [c.x * W, c.y * H];
+    lm[a] = at([mid[0] - (ew / 2) * r2[0], mid[1] - (ew / 2) * r2[1]]);
+    lm[b] = at([mid[0] + (ew / 2) * r2[0], mid[1] + (ew / 2) * r2[1]]);
+  }
+  for (const [, , , i] of eyes) delete lm[i];
+  const ray = eyeRay(lm, m, W, H);
+  const want = [gaze[0] - ray.eye[0], gaze[1] - ray.eye[1], -ray.eye[2]];
+  const off = irisFor(axes, want.map((v) => v / Math.hypot(...want)));
+  // a personal offset: the iris sits a little turned
+  const s = 2.5;
+  const turn = (o, deg) => Math.sin(Math.asin(Math.max(-0.95, Math.min(0.95, o * s))) + (deg * Math.PI) / 180) / s;
+  const ox = turn(off.x, eyeBias[0]);
+  const oy = turn(off.y, eyeBias[1]);
+  for (const [c, , , i] of eyes) {
+    const mid = [c.x * W, c.y * H];
+    lm[i] = at([mid[0] + ox * ew * r2[0] + oy * ew * d2[0], mid[1] + ox * ew * r2[1] + oy * ew * d2[1]]);
+  }
 }
 
 // several faces in one FaceLandmarker result
@@ -274,6 +318,9 @@ export function conversation(seed, { withHand = true } = {}) {
     const jaw = s.talking ? 0.04 + 0.22 * Math.abs(Math.sin((2 * Math.PI * 4.3 * tt) / 1000 + phase)) * (0.6 + 0.4 * Math.sin(tt / 700)) : 0.03;
     const lookDown = gl?.down ? 0.45 : 0.05;
     const aside = gl && !gl.down ? 0.55 * ramp(tt, gl.t0, gl.t1, 250) : 0; // the eyes lead the head
+    // where the eyes rest: the screen, or (glancing) the desk or something beside it
+    const k = gl ? ramp(tt, gl.t0, gl.t1, 150) : 0;
+    const gaze = gl ? (gl.down ? [0, 11 + 40 * k] : [60 * k, 11]) : [0, 11];
     const bs = {
       mouthSmileLeft: sm + (s.talking ? 0.04 * Math.sin(tt / 230) : 0),
       mouthSmileRight: sm + (s.talking ? 0.04 * Math.cos(tt / 270) : 0),
@@ -292,6 +339,7 @@ export function conversation(seed, { withHand = true } = {}) {
     };
     const face = {
       bs,
+      gaze,
       pitch: pitch(tt) + (gl?.down ? 14 * ramp(tt, gl.t0, gl.t1, 250) : 0),
       yaw: yaw(tt) + (gl && !gl.down ? 16 * ramp(tt, gl.t0, gl.t1, 250) : 0),
       roll: roll(tt),

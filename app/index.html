@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Facial Expression Capture</title>
+  <meta name="author" content="Masum Hasan" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="wrap">
+    <div id="stage" class="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay" hidden></canvas>
+
+      <section id="intro" class="intro">
+        <h1>Reactions</h1>
+        <p>Smile, laugh, nod, wave, give a thumbs up… Each deliberate reaction shows up once, as one emoji, while you look at the screen. Everything runs on this device.</p>
+        <div class="actions">
+          <button id="startCam" class="btn primary">Start camera</button>
+          <button id="introSettings" class="btn">Reactions and sensitivity</button>
+        </div>
+        <label class="link">Or test with a video file<input id="fileInput" type="file" accept="video/*" hidden /></label>
+        <p id="status" class="status" role="status"></p>
+      </section>
+
+      <div id="pop" class="pop" aria-live="polite"></div>
+
+      <!-- shown for a few seconds at the start: where the eyes rest while reading it is where the screen is -->
+      <div id="hello" class="hello" role="status" hidden>
+        <p class="hello-title">Getting ready</p>
+        <p>Reactions show up while you look at the screen. Read this for a moment while the camera finds where your screen is.</p>
+        <span class="hello-bar" aria-hidden="true"><i></i></span>
+      </div>
+
+      <div id="hud" class="hud" hidden>
+        <span id="camDot" class="dot">Camera</span>
+        <span id="lookDot" class="dot off" role="status" hidden></span>
+        <span id="talkDot" class="dot quiet" hidden>Talking</span>
+      </div>
+      <button id="menuBtn" class="menu-btn" aria-label="Options" aria-expanded="false" hidden>
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg>
+      </button>
+      <div id="menu" class="menu" hidden>
+        <button id="openSettings" class="btn small">Reactions and sensitivity</button>
+        <button id="refind" class="btn small">Find my screen again</button>
+        <label><input id="debug" type="checkbox" /> Show tracking</label>
+        <button id="stop" class="btn small">Stop</button>
+      </div>
+    </div>
+
+    <ol id="history" class="history" aria-label="Recent reactions"></ol>
+
+    <footer class="credit">
+      <a href="https://sentien.io" target="_blank" rel="noopener">Facial expression capture by Sentien.io</a>
+    </footer>
+  </main>
+
+  <!-- which reactions show, and how easily -->
+  <aside id="settings" class="settings" aria-labelledby="settingsTitle" hidden>
+    <header class="settings-head">
+      <h2 id="settingsTitle">Reactions</h2>
+      <button id="closeSettings" class="close" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 4l10 10M14 4L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+    <div class="overall">
+      <label for="overall">Overall sensitivity <span id="overallText" class="overall-text">Balanced</span></label>
+      <input id="overall" type="range" min="0" max="100" step="5" value="50" />
+      <p class="ends"><span>Fewer, surer</span><span>More, faster</span></p>
+    </div>
+    <p class="settings-note">Switch a reaction off to never show it. Its slider makes it easier or harder to trigger than the rest.</p>
+    <div id="reactionList" class="reaction-list"></div>
+    <footer class="settings-foot">
+      <button id="resetSettings" class="btn small">Reset to defaults</button>
+      <span class="author">Made by Masum Hasan</span>
+    </footer>
+  </aside>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
