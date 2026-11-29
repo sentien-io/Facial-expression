@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Conversation Reactions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="wrap">
+    <div id="stage" class="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay" hidden></canvas>
+
+      <section id="intro" class="intro">
+        <h1>Reactions</h1>
+        <p>Smile, laugh, nod, wave, give a thumbs up… Each deliberate reaction shows up once, as one emoji, while you look at the screen. Everything runs on this device.</p>
+        <div class="actions">
+          <button id="startCam" class="btn primary">Start camera</button>
+        </div>
+        <label class="link">Or test with a video file<input id="fileInput" type="file" accept="video/*" hidden /></label>
+        <p id="status" class="status" role="status"></p>
+      </section>
+
+      <div id="pop" class="pop" aria-live="polite"></div>
+
+      <div id="hud" class="hud" hidden>
+        <span id="camDot" class="dot">Camera</span>
+        <span id="lookDot" class="dot off" role="status" hidden></span>
+        <span id="talkDot" class="dot quiet" hidden>Talking</span>
+      </div>
+      <button id="menuBtn" class="menu-btn" aria-label="Options" aria-expanded="false" hidden>
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg>
+      </button>
+      <div id="menu" class="menu" hidden>
+        <button id="recalibrate" class="btn small">Recalibrate where the screen is</button>
+        <label><input id="debug" type="checkbox" /> Show tracking</label>
+        <button id="stop" class="btn small">Stop</button>
+      </div>
+    </div>
+
+    <ol id="history" class="history" aria-label="Recent reactions"></ol>
+  </main>
+
+  <!-- gaze calibration: covers the whole window so the dot can reach its corners -->
+  <div id="calib" class="calib" role="dialog" aria-modal="true" aria-labelledby="calibText" hidden>
+    <span id="calibDot" class="calib-dot" aria-hidden="true"></span>
+    <div class="calib-panel">
+      <p id="calibText"></p>
+      <div id="calibActions" class="actions">
+        <button id="calibGo" class="btn primary">Start</button>
+        <button id="calibSkip" class="btn">Skip</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

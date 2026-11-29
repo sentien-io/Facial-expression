@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reaction Evaluation</title>
+  <style>
+    :root { color-scheme: light dark; --paper: #edf1f3; --ink: #14212b; --rule: #c9d3d9; }
+    @media (prefers-color-scheme: dark) { :root { --paper: #121a20; --ink: #e4eaee; --rule: #2f3d47; } }
+    body { margin: 0; padding: 16px; background: var(--paper); color: var(--ink); font: 14px/1.5 'Segoe UI', sans-serif; }
+    h1 { font-size: 1.2rem; margin: 0 0 8px; }
+    p { max-width: 70ch; }
+    video { width: 320px; max-width: 100%; border-radius: 8px; background: #000; }
+    table { border-collapse: collapse; margin-top: 12px; width: 100%; }
+    td, th { border-top: 1px solid var(--rule); padding: 6px 8px; text-align: left; vertical-align: top; }
+    .ok { color: #1f8a4c; } .bad { color: #c0392b; }
+  </style>
+</head>
+<body>
+  <h1>Reaction evaluation on recorded video</h1>
+  <p>Steps through each clip frame by frame with its own soundtrack and lists every action the system emits. Call <code>runEval(clips)</code> from the console; see <code>eval.js</code>.</p>
+  <video id="v" muted playsinline crossorigin="anonymous"></video>
+  <div id="log"></div>
+  <table><thead><tr><th>Clip</th><th>Expected</th><th>Emitted</th><th>Coverage</th></tr></thead><tbody id="rows"></tbody></table>
+  <script type="module" src="eval.js"></script>
+</body>
+</html>

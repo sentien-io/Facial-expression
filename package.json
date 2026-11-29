@@ -1,0 +1,16 @@
+{
+  "name": "fingerpose-testbench",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Conversation reactions: hand gestures, facial expressions and head movements to emoji, in the browser",
+  "type": "module",
+  "main": "actions/index.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}
