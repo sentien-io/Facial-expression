@@ -13,7 +13,7 @@
 <p align="center">Free and open source · runs offline · no video leaves your computer<br /><a href="https://github.com/sentien-io/Facial-expression/releases/latest">All downloads and release notes</a></p>
 
 <p align="center">
-  <a href="https://sentien.io"><b>Facial expression capture by Sentien.io</b></a> · by Masum Hasan · Apache-2.0<br />
+  <b>Facial expression capture by <a href="https://sentien.io">Sentien</a>™</b> · by Masum Hasan · Apache-2.0<br />
   <a href="https://github.com/sentien-io/Facial-expression/releases/latest"><img src="https://img.shields.io/github/v/release/sentien-io/Facial-expression?label=latest%20release" alt="Latest release" /></a>
   <a href="https://github.com/sentien-io/Facial-expression/actions/workflows/ci.yml"><img src="https://github.com/sentien-io/Facial-expression/actions/workflows/ci.yml/badge.svg" alt="Tests" /></a>
 </p>
@@ -36,7 +36,7 @@ The apps aren't code-signed yet, so the first time:
 - **Windows** may say it protected your PC: choose **More info → Run anyway**.
 - **macOS** may say the app can't be checked: right-click it, choose **Open**, then **Open** again.
 
-Then press **Start camera** and allow the camera. A short text shows for 5 seconds while the app learns where your screen is.
+Then press **Start camera** and allow the camera. Look at the circle that appears for 4 seconds while the app learns where it is on your screen.
 
 ## Run from source (Windows, macOS, Linux)
 
@@ -53,7 +53,7 @@ Build the app yourself: `npm run build:win` (a single `.exe` in `dist/`), `npm r
 
 ## What it recognises
 
-42 reactions. Every one can be switched off, and has its own sensitivity (in the app: **Reactions and sensitivity**).
+42 reactions. Every one can be switched off, and has its own sensitivity; you can also choose how soon the same emoji may show again (1 minute by default). In the app: **Reactions and sensitivity**, or point at an emoji in the row of recent reactions to change just that one. The settings can be saved to a JSON file and loaded again (also on another computer).
 
 | | |
 | --- | --- |
@@ -66,10 +66,11 @@ Build the app yourself: `npm run build:win` (a single `.exe` in `dist/`), `npm r
 ## How it decides
 
 - **One person:** the closest live face is followed. Posters and photos never move, so they never count.
-- **Only while you look at the screen.** A common laptop is assumed (webcam centred above the screen). Your distance comes from your face's size, your gaze from your head and irises. A short text at the start learns your own eyes; there are no calibration dots.
+- **Only while you look at the app.** A common laptop is assumed (webcam centred above the screen). Your distance comes from your face's size, your gaze from your head and irises, and the app window's place on the screen from the browser (on every system). Looking at another window gives nothing. A circle to look at for 4 seconds at the start learns your own eyes.
+- **Hands at your face aren't gestures:** adjusting glasses, resting your chin on your hand, a hand at your mouth while thinking, or scratching your head show nothing (the hand-and-face reactions such as 🤔 and 🤦 still count).
 - **Not while you talk:** the mouth changing shape gates mouth-based expressions.
 - **Against your own resting face:** a resting smile isn't a smile.
-- **Once per reaction:** a long smile is one 🙂, and the same emoji isn't repeated within a minute. A growing smile is upgraded in place (🙂 → 😄), and a ✋ that turns into a wave becomes 👋.
+- **Once per reaction:** a long smile is one 🙂, and the same emoji isn't repeated within a minute (adjustable). A growing smile is upgraded in place (🙂 → 😄), and a ✋ that turns into a wave becomes 👋.
 
 The full logic, with diagrams, the list of reactions and how to use the engine in another app, is in **[docs/INTEGRATION.md](docs/INTEGRATION.md)**.
 
@@ -77,7 +78,7 @@ The full logic, with diagrams, the list of reactions and how to use the engine i
 
 - 109 automated tests (`npm test`): every reaction scripted through a face and hand simulator, plus the tricky negatives (talking, glances, posters, a second person, signing, clasped hands, gestures in front of the face, camera cuts).
 - 72 simulated minutes of natural conversation (talking, blinks, small smiles, glances, gesturing): no reactions.
-- About 8 minutes of freely licensed real footage from Wikimedia Commons (interviews and sign language): no false reactions. A real waving clip: 👋 within half a second. Real photos of palms and backs of hands: all told apart. `tools/eval.html` reruns recorded videos through the engine.
+- About 8 minutes of freely licensed real footage from Wikimedia Commons (interviews and sign language): no false reactions. A real waving clip: 👋 within half a second to a second, as soon as the first full motion is done. Real photos of palms and backs of hands: all told apart. `tools/eval.html` reruns recorded videos through the engine.
 
 ## Project layout
 

@@ -26,11 +26,15 @@
 
       <div id="pop" class="pop" aria-live="polite"></div>
 
-      <!-- shown for a few seconds at the start: where the eyes rest while reading it is where the screen is -->
+      <!-- shown for a few seconds at the start: where the eyes rest is where the circle is -->
       <div id="hello" class="hello" role="status" hidden>
-        <p class="hello-title">Getting ready</p>
-        <p>Reactions show up while you look at the screen. Read this for a moment while the camera finds where your screen is.</p>
-        <span class="hello-bar" aria-hidden="true"><i></i></span>
+        <p class="hello-title">Look at the circle</p>
+        <div id="target" class="target" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><circle class="target-track" cx="60" cy="60" r="52" /><circle class="target-fill" cx="60" cy="60" r="52" pathLength="100" /></svg>
+          <span class="target-pulse"></span>
+          <span class="target-dot"></span>
+        </div>
+        <p class="hello-sub">Keep looking until the ring is full. The camera is learning where the app is on your screen.</p>
       </div>
 
       <div id="hud" class="hud" hidden>
@@ -51,8 +55,20 @@
 
     <ol id="history" class="history" aria-label="Recent reactions"></ol>
 
+    <!-- on a recent emoji (hover, tap or focus): that reaction's sensitivity, and on or off -->
+    <div id="tune" class="tune" role="dialog" aria-labelledby="tuneName" hidden>
+      <div class="tune-head">
+        <span id="tuneEmoji" class="tune-emoji"></span>
+        <span id="tuneName" class="tune-name"></span>
+        <input id="tuneOn" class="switch" type="checkbox" role="switch" />
+      </div>
+      <label class="tune-label" for="tuneRange">Sensitivity <span id="tuneText" class="overall-text">Balanced</span></label>
+      <input id="tuneRange" type="range" min="0" max="100" step="5" value="50" />
+      <p class="ends"><span>Harder</span><span>Easier</span></p>
+    </div>
+
     <footer class="credit">
-      <a href="https://sentien.io" target="_blank" rel="noopener">Facial expression capture by Sentien.io</a>
+      Facial expression capture by <a href="https://sentien.io" target="_blank" rel="noopener">Sentien</a>™
     </footer>
   </main>
 
@@ -69,10 +85,21 @@
       <input id="overall" type="range" min="0" max="100" step="5" value="50" />
       <p class="ends"><span>Fewer, surer</span><span>More, faster</span></p>
     </div>
+    <div class="overall">
+      <label for="repeatAfter">Show the same emoji again after <span id="repeatAfterText" class="overall-text">1 min</span></label>
+      <input id="repeatAfter" type="range" min="0" max="6" step="1" value="3" />
+      <p class="ends"><span>Right away</span><span>10 min</span></p>
+    </div>
     <p class="settings-note">Switch a reaction off to never show it. Its slider makes it easier or harder to trigger than the rest.</p>
     <div id="reactionList" class="reaction-list"></div>
     <footer class="settings-foot">
-      <button id="resetSettings" class="btn small">Reset to defaults</button>
+      <div class="foot-actions">
+        <button id="saveSettings" class="btn small">Save to file</button>
+        <button id="loadSettings" class="btn small">Load from file</button>
+        <input id="loadFile" type="file" accept=".json,application/json" hidden />
+        <button id="resetSettings" class="btn small">Reset to defaults</button>
+      </div>
+      <p id="fileStatus" class="file-status" role="status"></p>
       <span class="author">Made by Masum Hasan</span>
     </footer>
   </aside>

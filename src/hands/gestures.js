@@ -181,6 +181,38 @@ export function twoHands(r, states, t) {
   if (Object.values(conds).some(Boolean)) r.pair.activeUntil = t + 600;
 }
 
+// ---- a hand at the head -------------------------------------------------------------
+// Touching the face or head (adjusting glasses, chin on the hand, a hand at the mouth
+// while thinking, scratching the head) makes all kinds of hand shapes that aren't
+// gestures. -> { touch: two or more fingertips on the face or head (from the top of
+// the head to just under the chin), or the hand right under the chin; high: the hand
+// reaching above the forehead right against the head (scratching it, fixing the
+// hair) }.
+// A pose held beside the face, lower down, isn't touching it.
+const TIPS = [4, 8, 12, 16, 20];
+function handAtHead(s, face) {
+  const fw = face.width;
+  const faceCx = (face.box.x0 + face.box.x1) / 2;
+  const top = face.box.y0 - 0.6 * fw; // the top of the head, above the forehead
+  const bottom = face.chin.y + 0.15 * fw;
+  // the head's outline, half its width at each height: the full face down to the
+  // mouth, narrowing to the chin; a fingertip must be a little inside it
+  const half = (y) => {
+    if (y < face.box.y0) return 0.45 * fw;
+    if (y <= face.mouth.y) return 0.5 * fw;
+    const k = Math.min(1, (y - face.mouth.y) / Math.max(1, face.chin.y - face.mouth.y));
+    return (0.5 - 0.2 * k) * fw;
+  };
+  const on = (p) => p.y >= top && p.y <= bottom && Math.abs(p.x - faceCx) <= half(p.y) - 0.08 * fw;
+  let handTop = Infinity;
+  for (let i = 0; i < 21; i++) handTop = Math.min(handTop, s.P(i).y);
+  const underChin = Math.abs(s.center.x - faceCx) <= 0.35 * fw && s.center.y > face.chin.y && handTop <= bottom;
+  const touch = underChin || TIPS.filter((i) => on(s.P(i))).length >= 2;
+  const b = s.box;
+  const high = handTop < face.box.y0 && s.center.y < face.mouth.y && b.x0 < face.box.x1 + 0.2 * fw && b.x1 > face.box.x0 - 0.2 * fw;
+  return { touch, high };
+}
+
 // ---- one hand --------------------------------------------------------------------
 export function oneHand(r, s, t, talking, others = []) {
   const h = s.info;
@@ -189,7 +221,27 @@ export function oneHand(r, s, t, talking, others = []) {
   const pairBusy = t < r.pair.activeUntil;
   const fingersUp = UP.has(h.reading.dirs[MIDDLE]);
 
-  wave(r, s, t, talking, face, pairBusy);
+  // At the head: no hand pose while it's there, and none for a moment after it was
+  // there a while (the hand coming back from the face isn't a gesture). Touching the
+  // face is slow (glasses, chin, scratching); a wave beside the face sweeps the
+  // fingertips over its edge quickly: only a slow stay counts.
+  // (a raised hand and a wave may be high beside the head: only touching stops them)
+  const head = face ? handAtHead(s, face) : { touch: false, high: false };
+  const stay = (key, now) => {
+    const k = (s[key] ??= { since: null, last: -Infinity, until: -Infinity });
+    if (now) {
+      k.since ??= t;
+      k.last = t;
+    } else if (t - k.last > 150) k.since = null;
+    if (k.since !== null && t - k.since >= 200) k.until = t + 800;
+    return t < k.until;
+  };
+  const touched = stay('touchHead', head.touch && s.speed < 2.0);
+  const wasHigh = stay('highHead', head.high);
+  s.touching = head.touch || touched;
+  s.atHead = s.touching || head.high || wasHigh;
+
+  wave(r, s, t, talking, face, pairBusy || touched);
 
   // 🙋 raise hand: an open hand brought up to forehead height or above (not just held
   // in front). Raised hands often poke out of the top of the frame: the fingertips may
@@ -197,7 +249,8 @@ export function oneHand(r, s, t, talking, others = []) {
   const raiseLine = face ? face.eyeY - 0.3 * face.width : 0.3 * s.H;
   const palmInView = [0, 5, 9, 17].every((i) => h.img[i].x > 0 && h.img[i].x < 1 && h.img[i].y > 0 && h.img[i].y < 1);
   const raisable = !h.gate || (h.gate === 'Hand partly out of frame' && palmInView);
-  const highOpen = raisable && straightCount(h) >= 3 && fingersUp && s.center.y < raiseLine;
+  // (a raised hand may be right beside the head, but not on it)
+  const highOpen = raisable && straightCount(h) >= 3 && fingersUp && s.center.y < raiseLine && !s.touching;
   if (s.raise.step(t, highOpen && !pairBusy && !otherNear, highOpen)) {
     if (!s.raise.data.cameUp) {
       const lowest = maxOf(s.trail.since(t - 1500), (p) => p.center.y);
@@ -213,9 +266,12 @@ export function oneHand(r, s, t, talking, others = []) {
   heldPose(r, s, t, talking, face, others, pairBusy, raisedHigh);
 }
 
-// 👋 hi: an open hand swinging side to side; one full cycle (right, left) is enough.
-// Fast waves blur the fingers for a frame or two, so "open" is judged over the last
-// 0.6 s, and low-confidence frames still count for position.
+// 👋 hi: an open hand swinging side to side. One full motion is enough: from where
+// the hand was, out to one side and across to the other (centre-left-right or
+// centre-right-left), with either hand. Out to one side and back to the start isn't
+// a wave (reaching for the glasses, a hand going to the face and back). Fast waves
+// blur the fingers for a frame or two, so "open" is judged over the last 0.6 s, and
+// low-confidence frames still count for position.
 function wave(r, s, t, talking, face, pairBusy) {
   const h = s.info;
   const recent = s.trail.since(t - 600);
@@ -229,7 +285,8 @@ function wave(r, s, t, talking, face, pairBusy) {
   s.wave.push(t, s.P(12).x / s.size);
   // no minimum swing time (a fast wave seen at 15 fps can cross in one frame), except
   // while talking (signing makes quick small flicks)
-  const sw = s.wave.swings({ minAmp: 0.4 * r.k('wave'), minDur: talking ? 50 : 0, maxDur: 800, withinMs: 2000, consistency: 0.45 });
+  const kw = r.k('wave');
+  const sw = s.wave.swings({ minAmp: 0.4 * kw, minDur: talking ? 50 : 0, maxDur: 800, withinMs: 2000, consistency: 0.4 });
   r.episode(`wave|${h.track}`, t, sw.count > 0);
   if (sw.count < 2 || pairBusy) return;
   const pts = sw.points.slice(-sw.count - 1);
@@ -243,13 +300,39 @@ function wave(r, s, t, talking, face, pairBusy) {
   // raised: the palm up near the chin, or (not while talking, as signers do) the
   // fingers at face height: a big hand close to the camera has its palm centre low
   const raised = !face || s.center.y < face.chin.y + 0.5 * face.width || (!spoke && Math.min(s.P(8).y, s.P(12).y) < face.chin.y);
-  const back = sw.count > 2 || Math.abs(pts[2].v - pts[0].v) <= 0.6 * sw.maxAmp;
+  // one full motion: the second swing crosses where the hand started, well over to
+  // the other side (centre-left-right); or, starting from one side, a wide swing
+  // across and back (left-right-left; a small nudge out and back isn't one). Three
+  // swings or more are side to side anyway.
+  const out1 = pts[1].v - pts[0].v;
+  const out2 = pts[2].v - pts[0].v;
+  const across = out1 * out2 < 0 && Math.abs(out2) >= Math.max(0.25 * kw, 0.35 * Math.abs(out1));
+  const acrossAndBack = Math.abs(out2) <= 0.6 * sw.maxAmp && sw.amp >= 1.0 * kw;
+  // a wave turns straight back at each side; a hand that stops there (at the glasses,
+  // the chin) went somewhere and came back
+  const dwell = (p) => {
+    const near = (q) => Math.abs(q.v - p.v) <= 0.15 * sw.maxAmp;
+    const rec = s.wave.recent;
+    let i = rec.findIndex((q) => q.t >= p.t);
+    if (i < 0) return 0;
+    let a = i;
+    let b = i;
+    while (a > 0 && near(rec[a - 1])) a -= 1;
+    while (b < rec.length - 1 && near(rec[b + 1])) b += 1;
+    return rec[b].t - rec[a].t;
+  };
+  const turnsQuick = pts.slice(1).every((p) => p.pending || dwell(p) <= 300);
+  // ... and keeps a rhythm: no swing much slower than the others (a quick flick then a
+  // slow sweep across is gesturing)
+  const rhythm = Math.max(...sw.durs) <= 4 * Math.max(100, Math.min(...sw.durs));
+  // (talking hands flick out and back: then only the motion through the centre counts)
+  const full = sw.count > 2 || across || (acrossAndBack && !spoke);
   const openSpan = span.filter((p) => p.open).length / Math.max(1, span.length);
   // while talking (people say "hi"), more swings and a steadier hand are needed
   const quiet = drift <= 0.6 * sw.maxAmp;
   const strictTalk = sw.count >= 4 && drift <= 0.35 * sw.maxAmp && openSpan >= 0.8;
   const bigClear = sw.amp >= 0.8 && straightCount(h) === 4 && drift <= 0.35 * sw.maxAmp;
-  if (!(back && raised && yTravel <= 0.8 * sw.maxAmp && (spoke ? strictTalk || bigClear : quiet))) return;
+  if (!(full && turnsQuick && rhythm && raised && yTravel <= 0.8 * sw.maxAmp && (spoke ? strictTalk || bigClear : quiet))) return;
   // a ✋ shown just before was the start of this wave: replace it in place
   const palm = s.lastPalm && t - s.lastPalm.t <= 4000 ? s.lastPalm.id : null;
   if (r.emitOnce(`wave|${h.track}`, 'wave', { channel: 'hand', track: h.track, upgradeOf: palm, evidence: ['hand'] })) s.lastPalm = null;
@@ -335,9 +418,16 @@ function handAndFace(r, s, t, talking, face, busy) {
       const smiledIn = before.length > 0 && maxOf(before, (f) => f.x.smileD) >= 0.25;
       const eyesSmile = during.length >= 3 && during.filter((f) => f.x.squintD >= 0.12 || f.x.blinkMinD >= 0.15).length >= 0.6 * during.length;
       const shocked = look.some((f) => f.x.browUpD >= 0.18 && f.x.outerUpD >= 0.05) || look.some((f) => f.x.wideD >= 0.12);
+      // a gasp: the hand comes to the mouth quickly (or appears there); a hand
+      // brought slowly up to the mouth is thinking, not shock
+      if (m.data.quick === undefined) {
+        const path = s.trail.since(m.start - 400).filter((p) => p.t <= m.start);
+        const travelled = path.length > 1 ? dist2(path[0].center, path[path.length - 1].center) / s.size : 0;
+        m.data.quick = m.start - s.firstSeen <= 300 || (path[0].t <= m.start - 300 && travelled >= 1.2);
+      }
       if (smiledIn && eyesSmile && !shocked && m.dur >= 500 * r.k('laugh_covered')) {
         r.tryEmit(m, 'laugh_covered', { channel: 'face', track: h.track, evidence: ['hand', 'face'] });
-      } else if (shocked && !smiledIn && m.dur >= 500 * r.k('shocked')) {
+      } else if (shocked && m.data.quick && !smiledIn && m.dur >= 500 * r.k('shocked')) {
         r.tryEmit(m, 'shocked', { channel: 'face', track: h.track, evidence: ['hand', 'face'] });
       }
     }
@@ -411,7 +501,8 @@ function heldPose(r, s, t, talking, face, others, pairBusy, raisedHigh) {
   const g = 0.2 * s.size;
   const handsTouch = others.some((o) => o !== s && o.box.x0 < s.box.x1 + g && s.box.x0 < o.box.x1 + g && o.box.y0 < s.box.y1 + g && s.box.y0 < o.box.y1 + g);
   const busy = s.chin.active || s.salute.active || s.mouth.active || s.palm.active || !!s.kiss.start;
-  const suppressed = inFace || handsTouch || busy || t < s.waveUntil || pairBusy;
+  const atHead = s.atHead && name !== 'shush';
+  const suppressed = inFace || atHead || handsTouch || busy || t < s.waveUntil || pairBusy;
 
   // shapes held while the hand is being shown, for the decision when it goes back
   if (showing) {
@@ -433,12 +524,15 @@ function heldPose(r, s, t, talking, face, others, pairBusy, raisedHigh) {
       hold.speedSum += s.speed;
       hold.n += 1;
     } else if (!hold.name || t - hold.last > 150) {
-      Object.assign(hold, { name, start: t, last: t, emitted: false, speedSum: s.speed, n: 1 });
+      Object.assign(hold, { name, start: t, last: t, emitted: false, speedSum: s.speed, n: 1, fromHead: false });
     }
   } else if (hold.name && t - hold.last > 150) {
     hold.name = null;
   }
-  if (!hold.name || hold.emitted) return;
+  // a pose that was already there while the hand was at the head (and is just carried
+  // away from it) isn't one: it has to be formed again
+  if (hold.name && s.atHead) hold.fromHead = true;
+  if (!hold.name || hold.emitted || hold.fromHead) return;
   let need = (HOLD_MS[hold.name] ?? HOLD_MS.default) * (talking ? TALKING_HOLD_FACTOR[hold.name] ?? 1 : 1) * r.k(hold.name);
   if (showing && DISTINCTIVE.has(hold.name)) need = Math.min(need, 200 * r.k(hold.name));
   const steady = hold.speedSum / Math.max(1, hold.n) < 1.0;
