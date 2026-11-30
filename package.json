@@ -1,6 +1,6 @@
 {
   "name": "facial-expression-capture",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Facial expression capture by Sentien™: deliberate reactions on camera (face, head and hands) to one emoji each, in the browser or as a desktop app.",
   "keywords": [
     "facial expression",

@@ -8,6 +8,8 @@
   <a href="https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-Windows.exe"><img src="https://img.shields.io/badge/Download_for_Windows-2b4cdb?style=for-the-badge" alt="Download for Windows" /></a>
   <a href="https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-macOS.dmg"><img src="https://img.shields.io/badge/Download_for_macOS-2b4cdb?style=for-the-badge" alt="Download for macOS" /></a>
   <a href="https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-Linux.AppImage"><img src="https://img.shields.io/badge/Download_for_Linux-2b4cdb?style=for-the-badge" alt="Download for Linux" /></a>
+  <br />
+  <sub>Windows: 122 MB &emsp; macOS: 238 MB &emsp; Linux: 141 MB</sub>
 </p>
 
 <p align="center">Free and open source · runs offline · no video leaves your computer<br /><a href="https://github.com/sentien-io/Facial-expression/releases/latest">All downloads and release notes</a></p>
@@ -24,11 +26,11 @@ It was built for people talking to an AI avatar, so it is tuned for **precision*
 
 ## Download
 
-| System | Download | How to open |
-| --- | --- | --- |
-| **Windows** 10 or 11 | [FacialExpressionCapture-Windows.exe](https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-Windows.exe) | Double-click it. It's one file: nothing to install. |
-| **macOS** 12 or later, Intel and Apple Silicon | [FacialExpressionCapture-macOS.dmg](https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-macOS.dmg) | Open it and drag the app to Applications. |
-| **Linux** x64 | [FacialExpressionCapture-Linux.AppImage](https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-Linux.AppImage) | Make it executable (`chmod +x FacialExpressionCapture-Linux.AppImage`), then run it. |
+| System | Download | Size | How to open |
+| --- | --- | --- | --- |
+| **Windows** 10 or 11 | [FacialExpressionCapture-Windows.exe](https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-Windows.exe) | 122 MB | Double-click it. It's one file: nothing to install. |
+| **macOS** 12 or later, Intel and Apple Silicon | [FacialExpressionCapture-macOS.dmg](https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-macOS.dmg) | 238 MB | Open it and drag the app to Applications. |
+| **Linux** x64 | [FacialExpressionCapture-Linux.AppImage](https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-Linux.AppImage) | 141 MB | Make it executable (`chmod +x FacialExpressionCapture-Linux.AppImage`), then run it. |
 
 These links always get the newest version. Older versions are on the [Releases](https://github.com/sentien-io/Facial-expression/releases) page.
 
@@ -94,7 +96,7 @@ The full logic, with diagrams, the list of reactions and how to use the engine i
 
 ## Releasing
 
-Set the version in `package.json`, add `docs/releases/v<version>.md`, then push a tag (`git tag v1.1.0 && git push origin v1.1.0`). GitHub Actions tests the code on all three systems, builds the Windows, macOS and Linux apps, and publishes a release with them and the notes. The files keep fixed names, so the download links above always get the newest release. To try the builds without publishing, run the Release workflow by hand from the Actions tab.
+Set the version in `package.json`, add `docs/releases/v<version>.md`, then push a tag (`git tag v1.2.0 && git push origin v1.2.0`). GitHub Actions tests the code on all three systems, builds the Windows, macOS and Linux apps, and publishes a release with them and the notes. The files keep fixed names, so the download links above always get the newest release. To try the builds without publishing, run the Release workflow by hand from the Actions tab.
 
 ## Licence and acknowledgements
 
