@@ -29,7 +29,7 @@ export const DEFAULT_OPTIONS = Object.freeze({
   mirror: true,
   repeatMs: 2500, // the same reaction (on the same hand) can't fire again sooner
   faceGapMs: 1200, // minimum gap between two different face expressions
-  historyMs: 60000, // an emoji shown within this time isn't shown again
+  historyMs: 60000, // an emoji shown within this time isn't shown again (setHistoryMs)
   // How recently the person must have been looking at the screen for each kind of
   // reaction. Hands in front of the face often hide it, so hand reactions allow longer.
   attentionMs: { face: 300, head: 600, hand: 2000, hands: 2000 },
@@ -104,6 +104,16 @@ export default class ReactionRecognizer {
     return !this.disabled.has(name);
   }
 
+  // How long before the same emoji can be shown again (ms). 0 still keeps one event
+  // from repeating within `repeatMs` (2.5 s).
+  setHistoryMs(ms) {
+    this.options.historyMs = clamp(Number(ms) || 0, 0, 3600000);
+  }
+
+  getHistoryMs() {
+    return this.options.historyMs;
+  }
+
   // How much stricter (> 1) or looser (< 1) a reaction's thresholds are: each step
   // of 0.5 in either slider doubles or halves it (within 0.4 .. 2.5).
   k(name) {
@@ -157,6 +167,7 @@ export default class ReactionRecognizer {
     this.surprisedLookUntil = -Infinity;
     this.handOverMouthUntil = -Infinity;
     this.handNearFaceUntil = -Infinity;
+    this.headMovedUntil = -Infinity; // a nod or shake lately: brows read low while nodding
     this.events = [];
   }
 

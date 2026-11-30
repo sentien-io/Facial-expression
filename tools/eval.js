@@ -1,7 +1,8 @@
 // Offline evaluation: run recorded videos through the full reaction engine
 // deterministically, one seeked frame at a time.
 //   await runEval([{ name, url, start: 0, duration: 60, fps: 15, expect: [] }])
-// (and size: [w, h] to scale frames down first)
+// (size: [w, h] to scale frames down first; crop: [x, y, w, h] in video pixels to
+// analyse one part of the frame, e.g. one person of a group)
 // expect: [] means "nothing should be emitted"; a list of reaction names means
 // those should be emitted (in any order) and nothing else.
 import { createReactionEngine } from '../src/index.js';
@@ -24,7 +25,7 @@ const seek = (t) =>
   });
 
 // size: [w, h] scales each frame down first, like a low-resolution webcam
-export async function runClip({ name, url, start = 0, duration = 30, fps = 15, size = null, expect = null }) {
+export async function runClip({ name, url, start = 0, duration = 30, fps = 15, size = null, crop = null, expect = null }) {
   const engine = await getEngine();
   engine.reset();
   const buf = await (await fetch(url)).arrayBuffer();
@@ -40,10 +41,12 @@ export async function runClip({ name, url, start = 0, duration = 30, fps = 15, s
     await seek(vt);
     const t = base + (vt - start) * 1000;
     let source = video;
-    if (size) {
-      scaled.width = size[0];
-      scaled.height = size[1];
-      scaled.getContext('2d').drawImage(video, 0, 0, size[0], size[1]);
+    if (size || crop) {
+      const [cx, cy, cw, ch] = crop ?? [0, 0, video.videoWidth, video.videoHeight];
+      const [w, h] = size ?? [cw, ch];
+      scaled.width = w;
+      scaled.height = h;
+      scaled.getContext('2d').drawImage(video, cx, cy, cw, ch, 0, 0, w, h);
       source = scaled;
     }
     const res = await engine.processFrame(source, t);

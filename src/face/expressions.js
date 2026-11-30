@@ -202,13 +202,21 @@ export function faceExpressions(r, fr, t, talking) {
   // 😕 confused: brows down without tension
   // 😞 sad: inner brows raised (outer not), with a frown, pout or pressed lips
   const level = Math.abs(x.pitchD) < 8 && x.lookDownD < 0.2; // looking down also lowers the brows
+  // ... and so does nodding: these need the head held still for the whole expression
+  const headNow = r.faceTrail.since(t - 600).filter((f) => f.fresh && f.pose);
+  const range = (fn) => (headNow.length ? maxOf(headNow, fn) - minOf(headNow, fn) : 0);
+  const headStill = range((f) => f.pose.pitch) <= 5 && range((f) => f.pose.yaw) <= 7 && t >= r.headMovedUntil;
+  const moving = (seg) => {
+    if (seg.active && !headStill) seg.data.moved = true;
+    return !!seg.data?.moved;
+  };
   const tension = Math.max(x.squintD, x.sneerD, x.pressD, x.frownD * 1.5);
   const ka = k('angry');
   const angryCue = x.browDownD >= 0.3 * ka && x.innerUpD <= 0.05 && tension >= 0.15 * ka && x.smileD <= 0.03 && level;
   if (S.angry.step(t, angryCue && !talking, x.browDownD >= 0.22 && tension >= 0.1 && x.smileD <= 0.05)) {
     const s = S.angry;
     if (talking) s.data.talked = true;
-    if (!s.emitted && !s.data.talked && s.dur >= 1000 * ka) r.tryEmit(s, 'angry', { channel: 'face', evidence: ['face'] });
+    if (!moving(s) && !s.emitted && !s.data.talked && s.dur >= 1000 * ka) r.tryEmit(s, 'angry', { channel: 'face', evidence: ['face'] });
   }
 
   const kc = k('confused');
@@ -217,7 +225,7 @@ export function faceExpressions(r, fr, t, talking) {
   if (S.confused.step(t, confusedCue && !talking, x.browDownD >= 0.1 && tension < 0.12)) {
     const s = S.confused;
     if (talking) s.data.talked = true;
-    if (!s.emitted && !s.data.talked && s.dur >= 900 * kc) r.tryEmit(s, 'confused', { channel: 'face', evidence: ['face'] });
+    if (!moving(s) && !s.emitted && !s.data.talked && s.dur >= 900 * kc) r.tryEmit(s, 'confused', { channel: 'face', evidence: ['face'] });
   }
 
   const kd = k('sad');
@@ -226,7 +234,7 @@ export function faceExpressions(r, fr, t, talking) {
   if (S.sad.step(t, sadCue && !talking, x.innerUpD >= 0.12 && x.outerUpD <= 0.1 && x.smileD <= 0.05)) {
     const s = S.sad;
     if (talking) s.data.talked = true;
-    if (!s.emitted && !s.data.talked && s.dur >= 1200 * kd) r.tryEmit(s, 'sad', { channel: 'face', evidence: ['face'] });
+    if (!moving(s) && !s.emitted && !s.data.talked && s.dur >= 1200 * kd) r.tryEmit(s, 'sad', { channel: 'face', evidence: ['face'] });
   }
 
   // 😉 wink: one eye closed for a moment, the other open (blinks close both)

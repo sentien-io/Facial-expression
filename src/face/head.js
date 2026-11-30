@@ -18,6 +18,7 @@ export function headGestures(r, fr, t, talking) {
       return;
     }
     r.headLock.quietSince[name] = null;
+    r.headMovedUntil = Math.max(r.headMovedUntil, t + 700); // swinging: no brow expressions now
     if (r.headLock[name]) return;
     let frames = span(sw);
     // Talking during the movement, or just before it (the head keeps moving as a

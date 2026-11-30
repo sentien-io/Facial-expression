@@ -66,3 +66,13 @@ test('settings reject unknown reaction names; every reaction can be set', () => 
     assert.equal(rec.isEnabled(name), false);
   }
 });
+
+test('the no-repeat window is adjustable: the same emoji shows again once it has passed', () => {
+  const thumbAt = (t0) => (t) => (t >= t0 && t <= t0 + 1500 ? [placeHand(thumbHand(true), { at: [0.68, 0.85] })] : []);
+  const twice = (t) => [...thumbAt(3000)(t), ...thumbAt(15000)(t)];
+  assert.deepEqual(names(run(null, { hands: twice, ms: 20000 })), ['thumbs_up']); // default: 1 minute
+  assert.deepEqual(names(run((r) => r.setHistoryMs(10000), { hands: twice, ms: 20000 })), ['thumbs_up', 'thumbs_up']);
+  const rec = new ReactionRecognizer();
+  rec.setHistoryMs(-5);
+  assert.equal(rec.getHistoryMs(), 0);
+});

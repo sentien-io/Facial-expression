@@ -1,6 +1,6 @@
 # Integrating Facial Expression Capture
 
-*Facial expression capture by [Sentien.io](https://sentien.io). Author: Masum Hasan. Apache-2.0.*
+*Facial expression capture by [Sentien](https://sentien.io)™. Author: Masum Hasan. Apache-2.0.*
 
 This engine watches a webcam and reports **deliberate reactions** (a smile, a nod, a thumbs up, a wave and so on) as events, **one emoji per reaction**. It was built for people talking to an AI avatar, where showing a wrong emoji is worse than missing one. So it is tuned for precision: talking, blinking, glancing away and everyday gesturing produce nothing.
 
@@ -33,7 +33,8 @@ import { createReactionEngine, CDN_ASSETS } from 'facial-expression-capture';
 
 const engine = await createReactionEngine({
   assets: { runtime: '/mediapipe/', handModel: '/models/hand_landmarker.task', faceModel: '/models/face_landmarker.task' },
-  gaze: { env: { screenW: screen.width, screenH: screen.height } }, // the screen, for "looking at it"
+  // where the app is on the screen is read from the browser and followed as the window
+  // moves; gazeArea: an element (your avatar, say) to use instead of the whole window
 });
 
 engine.onReaction((ev) => {
@@ -56,14 +57,21 @@ MediaPipe runs on the **CPU** first (`delegate: 'auto'`): the same results on ev
 
 Create **one engine per page** and reuse it (call `engine.close()` when you're done): each one holds GPU resources for two trackers, and browsers allow only a few.
 
-`processFrame` also returns the frame's `state`: `{ talking, faces, live, onScreen, attending, hands, ... }`, useful to tell the user why nothing shows (for example "looking away").
+`processFrame` also returns the frame's `state`: `{ talking, faces, live, onScreen, attending, hands, ... }`, useful to tell the user why nothing shows (for example "not looking at the app").
 
-**The first 5 seconds (recommended).** Show a short text the person will read, and tell the engine where it is on the screen. Where the eyes rest longest is taken to be the text, which corrects for the person's own eyes:
+**Looking at the app.** Reactions count only while the person looks around the middle of the app (its window, or `gazeArea`): within 35% of its width and height either side of its centre, at least 5 cm, plus 3 cm for measuring error. Looking at another window, the taskbar or away from the screen gives nothing, and so does a minimised app or a background tab. The browser gives the screen's size and the window's place on it with standard properties (`screen`, `window.screenX`/`screenY`, inner and outer sizes) on Windows, macOS, Linux and in Electron; `readBrowserEnv()` reads them. Linux under Wayland doesn't report a window's position: there, the whole screen counts instead.
+
+**The first 4 seconds (recommended).** Show something to look at, say a circle, and tell the engine where it is on the screen. Where the eyes rest longest is taken to be the circle, which corrects for the person's own eyes:
 
 ```js
-engine.gaze.beginFixation([xCm, yCm]); // the text's centre on the screen, see app/app.js textPointCm()
-setTimeout(() => engine.gaze.finishFixation(), 5000);
+import { readBrowserEnv } from 'facial-expression-capture';
+const env = readBrowserEnv(window);       // where the page is on the screen
+const r = circle.getBoundingClientRect();
+engine.gaze.beginFixation(engine.gaze.pointCm([env.page.x + r.left + r.width / 2, env.page.y + r.top + r.height / 2]));
+setTimeout(() => engine.gaze.finishFixation(), 4000);
 ```
+
+(`env.page` is null where the window's position is unknown; see `targetPointCm()` in `app/app.js`.)
 
 **Already running MediaPipe?** Use the recognizer alone and feed it your results (hands from HandLandmarker, faces from FaceLandmarker with blendshapes and transformation matrices):
 
@@ -81,9 +89,39 @@ const { events, state } = rec.update({ hands, face, width, height, timestamp });
 engine.setSensitivity(0.7);           // overall: 0 strict … 0.5 as tuned … 1 sensitive
 engine.setSensitivity('smile', 0.8);  // one reaction, on top of the overall setting
 engine.setEnabled('fist', false);     // never show ✊
+engine.setHistoryMs(30000);           // the same emoji can show again after 30 s (default 60 s)
 ```
 
 Sensitivity scales each reaction's thresholds (how big, how long, how many swings). Each 0.5 step of either slider changes them about 2×.
+
+**Settings files.** The app saves and loads its settings as JSON (**Save to file** and **Load from file** in its settings panel). The format is in [`app/profile.js`](../app/profile.js), which you can reuse:
+
+```json
+{
+  "format": "facial-expression-capture/settings",
+  "version": 1,
+  "overall": 0.5,
+  "repeatAfterMs": 60000,
+  "reactions": {
+    "smile": { "emoji": "🙂", "on": true, "sensitivity": 0.5 },
+    "fist": { "emoji": "✊", "on": false, "sensitivity": 0.5 }
+  }
+}
+```
+
+`emoji` is only there to make the file readable. A reaction left out of the file gets its defaults (on, 0.5), and unknown names are skipped. To apply a file to an engine:
+
+```js
+import { REACTIONS } from 'facial-expression-capture';
+import { fromProfile, toProfile } from 'facial-expression-capture/profile';
+const s = fromProfile(jsonText, REACTIONS, { all: 0.5, historyMs: 60000 }); // throws on a bad file
+engine.setSensitivity(s.all);
+engine.setHistoryMs(s.historyMs);
+for (const name of Object.keys(REACTIONS)) {
+  engine.setSensitivity(name, s.each[name] ?? 0.5);
+  engine.setEnabled(name, !s.off.includes(name));
+}
+```
 
 ---
 
@@ -94,7 +132,7 @@ flowchart LR
   F[Camera frame] --> MP[MediaPipe<br/>hands and up to 3 faces]
   MP --> P{Prominent live face?}
   P -- "no (poster, photo,<br/>nobody)" --> X[Nothing from the face]
-  P -- yes --> G{Looking at<br/>the screen?}
+  P -- yes --> G{Looking at<br/>the app?}
   G -- no --> Y[Nothing at all]
   G -- yes --> D[Detectors<br/>face, head, hands]
   MP --> D
@@ -103,8 +141,9 @@ flowchart LR
 ```
 
 1. **One person.** Up to three faces are tracked. A face counts once it has moved (shifted, turned, blinked) within 2 s, so posters and photos never count. The largest live face (the closest) is followed.
-2. **Looking at the screen.** A common laptop is assumed: the webcam centred above the screen, whose size comes from the browser. The distance comes from the face's size in the image, the gaze from the head's direction plus each iris's position between the eye's corners. Where that gaze meets the screen's plane must be on the screen (with a margin). Glances under 0.3 s are ignored.
+2. **Looking at the app.** A common laptop is assumed: the webcam centred above the screen, whose size, and the app window's place on it, come from the browser. The distance comes from the face's size in the image, the gaze from the head's direction plus each iris's position between the eye's corners. Where that gaze meets the screen's plane must be around the middle of the app. Glances under 0.3 s are ignored.
 3. **Talking.** When the mouth keeps changing shape (jaw or lips), mouth-based expressions don't count, hand poses need longer, and nods need a bigger movement.
+   **Head still.** Looking down makes the brows read lower, so 😕 😠 😞 need the head held still throughout (no nod or shake).
 4. **Baseline.** Face signals are compared with the person's own face over the last 8 s, so a resting smile isn't a smile.
 5. **Detectors** look for each reaction as an event over time (below).
 6. **Emitting** has its own checks:
@@ -112,9 +151,9 @@ flowchart LR
 ```mermaid
 flowchart TD
   C[A detector sees a reaction] --> A{Switched on?}
-  A -- yes --> B{Looking at the screen?<br/>or, for hands, in the last 2 s}
+  A -- yes --> B{Looking at the app?<br/>or, for hands, in the last 2 s}
   B -- yes --> R{Same reaction in<br/>the last 2.5 s?}
-  R -- no --> H{Same emoji in<br/>the last minute?}
+  R -- no --> H{Same emoji shown lately?<br/>default: the last minute}
   H -- no --> G{Another face reaction<br/>in the last 1.2 s?}
   G -- no --> OK[Emit once]
   A -- no --> DROP[Drop it, don't delay it]
@@ -150,8 +189,8 @@ flowchart LR
 | Head | ✅ ❌ | `nod` `head_shake` | Quick, even swings (3°+); one quick nod down and up counts |
 | Hand and face | 🤔 🤦 🫡 | `thinking` `facepalm` `salute` | Hand on the chin; a flat hand over the eyes; a flat hand level at the temple |
 | | 🤫 🫢 🤭 😘 | `shush` `shocked` `laugh_covered` `blow_kiss` | Finger on the lips; hand over the mouth with a shocked look or while laughing; a kiss blown off the fingertips |
-| One hand | 👍 👎 ✌️ ☝️ ✋ 🖖 ✊ 🤘 🤟 🤙 👌 🫰❤️ 🤌 | `thumbs_up` `thumbs_down` `victory` `pointing_up` `open_palm` `vulcan` `fist` `rock_on` `love_you` `call_me` `ok` `finger_heart` `pinched` | The pose held still and raised (or shown and taken back). ✋ and 🖖 need the palm towards the camera |
-| | 👋 🙋 | `wave` `raise_hand` | An open hand swinging side to side; an open hand brought up above the forehead |
+| One hand | 👍 👎 ✌️ ☝️ ✋ 🖖 ✊ 🤘 🤟 🤙 👌 🫰❤️ 🤌 | `thumbs_up` `thumbs_down` `victory` `pointing_up` `open_palm` `vulcan` `fist` `rock_on` `love_you` `call_me` `ok` `finger_heart` `pinched` | The pose held still and raised (or shown and taken back), not touching the face or head (glasses, chin, mouth, scratching the head) and not carried away from it. ✋ and 🖖 need the palm towards the camera |
+| | 👋 🙋 | `wave` `raise_hand` | An open hand swinging side to side, with either hand. One full motion is enough: from where it was, out to one side and across to the other (or, starting at one side, a wide swing across and back). A hand that stops at the face on the way (adjusting glasses) isn't a wave. 🙋: an open hand brought up above the forehead |
 | Two hands | 👏 🙏 🙌 🫶❤️ 🙈 | `clap` `pray` `celebrate` `heart_hands` `see_no_evil` | Palms meeting repeatedly; palms together; both raised; fingertips forming a heart; both over the eyes |
 
 Labels, emoji and groups are in `REACTIONS` (`src/catalog.js`). Events carry the emoji as text; to look the same on every system (older ones, such as Windows 10, lack newer emoji like 🫡 🫢 🫰 🫶), show them as images: `app/emoji.js` has `emojiHTML(emoji, label)` and `app/emoji/` the 43 Noto Emoji SVGs (Apache-2.0). `node scripts/fetch-emoji.mjs` fetches them again after adding a reaction.

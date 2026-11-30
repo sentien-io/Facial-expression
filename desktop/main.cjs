@@ -37,7 +37,7 @@ function createWindow() {
     webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false },
   });
   win.removeMenu();
-  // links (the Sentien.io credit) open in the normal browser, never inside the app
+  // links (the Sentien credit) open in the normal browser, never inside the app
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };

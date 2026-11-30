@@ -10,8 +10,13 @@
 //   - eye direction: where each iris sits between the eye's corners (the eye
 //     is a ball about 1.2 cm in radius, the eye opening about 3 cm wide).
 // Following that gaze from the eyes to the screen's plane gives the point the
-// person looks at; on the screen (plus a margin for measuring error) means
-// looking at the screen.
+// person looks at.
+//
+// Looking at the app: the browser also tells where the app's window is on the
+// screen (window position and size, in CSS pixels, on every OS). Only a gaze
+// landing around the middle of the app counts; elsewhere on the screen (another
+// window, the taskbar) is looking away. Without the window's position (Linux under
+// Wayland doesn't report it) the whole screen counts instead.
 //
 // Everyone's eyes and face differ a little, so the measured gaze has a personal
 // offset. At the start a short text is shown; people read it, so where the gaze
@@ -19,6 +24,9 @@
 //
 // Recorded videos (people looking at an interviewer, not a screen) use the
 // 'facing' mode instead: head roughly towards the camera, eyes not turned far.
+//
+// In the browser, readBrowserEnv() gives the environment (createReactionEngine
+// keeps it up to date as the window moves).
 
 export const LAPTOP = Object.freeze({
   hfov: 64, // webcam horizontal field of view, degrees
@@ -34,9 +42,18 @@ export const LAPTOP = Object.freeze({
 
 export const DEFAULT_GAZE = Object.freeze({
   mode: 'screen', // 'screen' (live camera, laptop geometry) or 'facing' (recordings)
-  env: { screenW: 1536, screenH: 864, mac: false }, // CSS screen size; the browser passes the real one
-  marginCm: 4, // tolerance around the screen ...
+  // CSS screen size; the browser passes the real one (readBrowserEnv), with `area`:
+  // where the app is on the screen ({x, y, w, h}, CSS px from the screen's top left)
+  // and `visible` (false while the app is minimised or in a background tab)
+  env: { screenW: 1536, screenH: 864, mac: false, area: null, visible: true },
+  marginCm: 4, // without an area: tolerance around the screen ...
   marginFrac: 0.2, // ... plus this fraction of its size
+  // with an area: the gaze must land around its middle, within this fraction of its
+  // width and height either side of the centre (but at least minHalfCm), plus
+  // toleranceCm for the measuring error
+  centerFrac: 0.35,
+  minHalfCm: 5,
+  toleranceCm: 3,
   maxEyeDeg: 35, // eyes rotate at most this far
   offMs: 300, // looking away this long counts as away (glances shorter than this don't)
   onMs: 150, // looking back this long counts as back
@@ -75,6 +92,49 @@ export function screenSize({ screenW, screenH, mac }, k = LAPTOP) {
   const [lo, hi] = screenW > 2200 ? k.monitorWidthCm : k.laptopWidthCm;
   const w = clamp((screenW / ppi) * 2.54, lo, hi);
   return { w, h: (w * screenH) / screenW, pxPerCm: screenW / w };
+}
+
+// A point on the screen (CSS px from its top left) in the gaze model's plane (cm:
+// x right in the camera image, which is the user's left; y down from the camera).
+export function screenPointCm([sx, sy], env, k = LAPTOP) {
+  const { pxPerCm } = screenSize(env, k);
+  const x = clamp(sx, 0, env.screenW);
+  const y = clamp(sy, 0, env.screenH);
+  return [-(x - env.screenW / 2) / pxPerCm, k.cameraAboveCm + y / pxPerCm];
+}
+
+// The browser's view of the setup: screen size, whether it's a Mac, where the page
+// (or `element`) is on the screen, and whether it's visible. Uses only standard
+// properties (screen, window.screenX/Y, inner/outer sizes), the same on Windows,
+// macOS, Linux and in Electron. -> env for GazeModel.setEnvironment
+export function readBrowserEnv(win = globalThis.window, element = null) {
+  if (!win?.screen) return null;
+  const scr = win.screen;
+  const nav = win.navigator ?? {};
+  const platform = nav.userAgentData?.platform ?? nav.platform ?? '';
+  const mac = /Mac/i.test(platform);
+  // the page's top left on the screen: the window's position plus its frame (the
+  // frame is even at the sides and bottom; the rest of it is at the top)
+  const side = Math.max(0, (win.outerWidth - win.innerWidth) / 2);
+  // this screen's origin among several screens: screen.left/top where the browser
+  // has them, else the available area's (which is offset by a taskbar or the macOS
+  // menu bar, under 200 px: only a larger offset means another screen)
+  const origin = (exact, avail) => exact ?? (Math.abs(avail ?? 0) >= 200 ? avail : 0);
+  const pageX = win.screenX - origin(scr.left, scr.availLeft) + side;
+  const pageY = win.screenY - origin(scr.top, scr.availTop) + Math.max(0, win.outerHeight - win.innerHeight - side);
+  // under Wayland the window's position is never reported (always 0, 0): unknown,
+  // unless the window fills the screen anyway
+  const fills = win.outerWidth >= scr.availWidth - 8 && win.outerHeight >= scr.availHeight - 8;
+  const known = !(/Linux/i.test(platform) && win.screenX === 0 && win.screenY === 0 && !fills);
+  const r = element?.getBoundingClientRect?.() ?? { left: 0, top: 0, width: win.innerWidth, height: win.innerHeight };
+  return {
+    screenW: scr.width,
+    screenH: scr.height,
+    mac,
+    page: known ? { x: pageX, y: pageY } : null,
+    area: known ? { x: pageX + r.left, y: pageY + r.top, w: r.width, h: r.height } : null,
+    visible: win.document?.visibilityState !== 'hidden',
+  };
 }
 
 // Where the eyes are (cm, camera coordinates) and which way they look, from one
@@ -159,10 +219,23 @@ export default class GazeModel {
     this.state.flipSince = null;
   }
 
-  // the browser's screen size in CSS pixels and whether it's a Mac
+  // the browser's screen size in CSS pixels, whether it's a Mac, and where the app is
+  // (see DEFAULT_GAZE.env and readBrowserEnv)
   setEnvironment(env) {
     this.env = { ...DEFAULT_GAZE.env, ...env };
     this.screen = screenSize(this.env);
+    // the app's area in cm (x0 < x1 in the model's x, which runs to the user's left)
+    const a = this.env.area;
+    if (a && a.w > 0 && a.h > 0) {
+      const [xa, ya] = screenPointCm([a.x, a.y], this.env);
+      const [xb, yb] = screenPointCm([a.x + a.w, a.y + a.h], this.env);
+      this.area = { x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: ya, y1: yb, cx: (xa + xb) / 2, cy: (ya + yb) / 2 };
+    } else this.area = null;
+  }
+
+  // a point on the screen (CSS px from its top left) -> cm in the model's plane
+  pointCm(screenPx) {
+    return screenPointCm(screenPx, this.env);
   }
 
   // one face frame -> what the model needs (or null)
@@ -198,8 +271,16 @@ export default class GazeModel {
     if (o.mode === 'facing') {
       return Math.abs(f.yaw) <= o.maxYaw && Math.abs(f.pitch) <= o.maxPitch && Math.abs(f.h) <= o.maxEye && f.up <= o.maxEye;
     }
+    if (this.env.visible === false) return false; // the app isn't on the screen at all
     const p = this.target(f);
     if (!p) return false;
+    const A = this.area;
+    if (A) {
+      // around the middle of the app
+      const hx = Math.max(o.minHalfCm, o.centerFrac * (A.x1 - A.x0)) + o.toleranceCm;
+      const hy = Math.max(o.minHalfCm, o.centerFrac * (A.y1 - A.y0)) + o.toleranceCm;
+      return Math.abs(p[0] - A.cx) <= hx && Math.abs(p[1] - A.cy) <= hy;
+    }
     const { w, h } = this.screen;
     const mx = o.marginCm + o.marginFrac * w;
     const my = o.marginCm + o.marginFrac * h;
