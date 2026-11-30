@@ -252,7 +252,7 @@ export function wristFor(points, idx, target, scale = 0.13) {
 // frame(t) -> { face?: faceSpec | null, faces?: [faceSpec], hands?: [placedHand] }
 // A live person is never perfectly still: unless `still` is set (for the run, or
 // on one face spec, e.g. a poster), each face sways slightly from side to side.
-export function simulate(rec, { durationMs, fps = 30, frame, start = 0, still = false }) {
+export function simulate(rec, { durationMs, fps = Number(process.env.SIM_FPS) || 30, frame, start = 0, still = false }) {
   const events = [];
   const states = [];
   for (let t = start; t <= start + durationMs; t += 1000 / fps) {

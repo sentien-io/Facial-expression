@@ -121,8 +121,9 @@ test('a brief glance aside does not block a reaction that follows', () => {
 test('attention is reported per frame: on while looking at the screen, off while looking aside', () => {
   const user = calm();
   const { states } = run({ faces: (t) => [user(t, t > 4000 ? { gaze: SIDE, yaw: 25 } : {})] });
-  assert.equal(states[90].attending, true); // 3 s
-  assert.equal(states[200].attending, false); // 6.7 s
+  const at = (ms) => states[Math.round((ms * (Number(process.env.SIM_FPS) || 30)) / 1000)];
+  assert.equal(at(3000).attending, true);
+  assert.equal(at(6700).attending, false);
 });
 
 test('the screen is sized from the browser: a small screen is narrower', () => {

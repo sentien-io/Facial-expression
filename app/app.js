@@ -1,11 +1,12 @@
 // The reactions app: camera in, one emoji per deliberate reaction out.
 import { createReactionEngine, REACTIONS, GROUPS } from '../src/index.js';
+import { emojiHTML } from './emoji.js';
 
 const $ = (id) => document.getElementById(id);
 const els = Object.fromEntries(
-  ['stage', 'video', 'overlay', 'intro', 'startCam', 'fileInput', 'status', 'pop', 'hud', 'camDot', 'lookDot', 'talkDot', 'menuBtn', 'menu',
-    'refind', 'openSettings', 'introSettings', 'debug', 'stop', 'history', 'hello', 'settings', 'closeSettings', 'overall', 'overallText',
-    'reactionList', 'resetSettings'].map((id) => [id, $(id)]),
+  ['stage', 'video', 'intro', 'startCam', 'fileInput', 'status', 'pop', 'hud', 'camDot', 'lookDot', 'talkDot', 'menuBtn', 'menu',
+    'refind', 'openSettings', 'introSettings', 'stop', 'history', 'hello', 'settings', 'closeSettings', 'overall', 'overallText',
+    'reactionList', 'resetSettings', 'introCamera', 'introCameraPick', 'menuCamera', 'menuCameraPick'].map((id) => [id, $(id)]),
 );
 
 const state = { engine: null, stream: null, running: false, source: null, current: null, hideTimer: 0, warmup: false };
@@ -61,7 +62,7 @@ function buildSettings() {
         const on = !settings.off.includes(name);
         const value = Math.round((settings.each[name] ?? 0.5) * 100);
         return `<li class="row${on ? '' : ' off'}" data-name="${name}">
-          <span class="row-emoji" aria-hidden="true">${r.emoji}</span>
+          <span class="row-emoji">${emojiHTML(r.emoji, r.label)}</span>
           <label class="row-name" for="on-${name}">${r.label}</label>
           <input class="row-range" type="range" min="0" max="100" step="5" value="${value}" aria-label="${r.label} sensitivity" ${on ? '' : 'disabled'} />
           <input class="switch" id="on-${name}" type="checkbox" role="switch" ${on ? 'checked' : ''} aria-label="Show ${r.label}" />
@@ -115,6 +116,74 @@ els.closeSettings.addEventListener('click', () => {
 });
 
 // ---------------------------------------------------------------------------
+// which camera
+// ---------------------------------------------------------------------------
+const CAMERA_KEY = 'reactions.camera';
+const cameraPicks = [
+  [els.introCamera, els.introCameraPick],
+  [els.menuCamera, els.menuCameraPick],
+];
+
+function chosenCamera() {
+  try {
+    return localStorage.getItem(CAMERA_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+// fill both camera lists (names show once the camera has been allowed)
+async function listCameras() {
+  const cams = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'videoinput');
+  const current = state.stream?.getVideoTracks()[0]?.getSettings().deviceId || chosenCamera();
+  for (const [select, pick] of cameraPicks) {
+    select.replaceChildren(
+      ...cams.map((d, i) => {
+        const o = new Option(d.label || `Camera ${i + 1}`, d.deviceId);
+        o.selected = d.deviceId === current;
+        return o;
+      }),
+    );
+    pick.hidden = cams.length < 2; // nothing to choose with one camera
+  }
+}
+
+async function chooseCamera(id) {
+  try {
+    localStorage.setItem(CAMERA_KEY, id);
+  } catch {
+    // not remembered; still used now
+  }
+  for (const [select] of cameraPicks) select.value = id;
+  if (state.source === 'camera' && state.running) {
+    // switch the running stream over
+    try {
+      const next = await openCamera(id);
+      state.stream?.getTracks().forEach((t) => t.stop());
+      state.stream = next;
+      els.video.srcObject = next;
+      await els.video.play();
+      state.engine.reset();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+}
+
+// 640x480 keeps hands sharp enough (at 320x240 they blur into false gestures);
+// 15 frames a second is all the engine uses
+function openCamera(id) {
+  const video = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } };
+  if (id) video.deviceId = { exact: id };
+  else video.facingMode = 'user';
+  return navigator.mediaDevices.getUserMedia({ video, audio: false });
+}
+
+for (const [select] of cameraPicks) select.addEventListener('change', () => chooseCamera(select.value));
+navigator.mediaDevices?.addEventListener('devicechange', listCameras);
+listCameras();
+
+// ---------------------------------------------------------------------------
 // start / stop
 // ---------------------------------------------------------------------------
 async function engine() {
@@ -132,10 +201,9 @@ async function startCamera() {
   try {
     const eng = await engine();
     setStatus('Waiting for camera permission…');
-    state.stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
-      audio: false,
-    });
+    // the chosen camera, or the default one if it's gone
+    state.stream = await openCamera(chosenCamera()).catch((err) => (err.name === 'OverconstrainedError' || err.name === 'NotFoundError' ? openCamera('') : Promise.reject(err)));
+    listCameras(); // now with the cameras' names
     els.video.srcObject = state.stream;
     await els.video.play();
     eng.gaze.setMode('screen');
@@ -199,7 +267,6 @@ function stop() {
   els.stage.classList.remove('file');
   els.intro.hidden = false;
   els.hud.hidden = els.menuBtn.hidden = els.menu.hidden = true;
-  els.overlay.hidden = !els.debug.checked;
   els.startCam.disabled = false;
   setStatus('');
 }
@@ -280,7 +347,6 @@ async function onFrame() {
     lastVideoTime = v.currentTime;
     const res = await state.engine.processFrame(v, performance.now());
     showState(res.state);
-    if (els.debug.checked) drawDebug(res);
   }
   schedule();
 }
@@ -305,11 +371,11 @@ function showReaction(ev) {
   if (ev.upgraded) {
     const chip = els.history.querySelector(`[data-id="${ev.id}"]`);
     if (chip) {
-      chip.textContent = ev.emoji;
+      chip.innerHTML = emojiHTML(ev.emoji, ev.label);
       chip.title = ev.label;
     }
     if (state.current?.dataset.id === String(ev.id)) {
-      state.current.querySelector('.e').textContent = ev.emoji;
+      state.current.querySelector('.e').innerHTML = emojiHTML(ev.emoji, ev.label);
       state.current.querySelector('.l').textContent = ev.label;
       state.current.classList.remove('morph');
       void state.current.offsetWidth;
@@ -322,9 +388,7 @@ function showReaction(ev) {
   const card = document.createElement('div');
   card.className = 'reaction';
   card.dataset.id = ev.id;
-  card.innerHTML = '<span class="e" role="img"></span><span class="l"></span>';
-  card.querySelector('.e').textContent = ev.emoji;
-  card.querySelector('.e').setAttribute('aria-label', ev.label);
+  card.innerHTML = `<span class="e">${emojiHTML(ev.emoji, ev.label)}</span><span class="l"></span>`;
   card.querySelector('.l').textContent = ev.label;
   els.pop.replaceChildren(card);
   state.current = card;
@@ -333,7 +397,7 @@ function showReaction(ev) {
   if (!ev.upgraded || !els.history.querySelector(`[data-id="${ev.id}"]`)) {
     const li = document.createElement('li');
     li.dataset.id = ev.id;
-    li.textContent = ev.emoji;
+    li.innerHTML = emojiHTML(ev.emoji, ev.label);
     li.title = ev.label;
     els.history.append(li);
     while (els.history.children.length > HISTORY_MAX) els.history.firstElementChild.remove();
@@ -352,48 +416,6 @@ function armHide() {
 }
 
 // ---------------------------------------------------------------------------
-// tracking overlay (developer view)
-// ---------------------------------------------------------------------------
-function drawDebug(res) {
-  const c = els.overlay;
-  const { width, height } = res.frame;
-  if (c.width !== width || c.height !== height) {
-    c.width = width;
-    c.height = height;
-  }
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, width, height);
-  // every face the tracker sees (thin), the one being followed (thick)
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-  for (const lm of res.frame.faceResult?.faceLandmarks ?? []) {
-    const xs = lm.map((p) => p.x * width);
-    const ys = lm.map((p) => p.y * height);
-    ctx.strokeRect(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  }
-  const f = res.analysis.face;
-  const s = res.state;
-  if (f.present) {
-    ctx.strokeStyle = !s.live ? '#8a98a2' : s.attending ? '#4cc9b4' : '#f0a640';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(f.box.x0, f.box.y0, f.box.w, f.box.h);
-  }
-  ctx.fillStyle = '#7d95ff';
-  for (const h of res.analysis.hands) for (const p of h.img) ctx.fillRect(p.x * width - 2, p.y * height - 2, 4, 4);
-  ctx.save();
-  ctx.scale(state.source === 'file' ? 1 : -1, 1);
-  ctx.font = '14px sans-serif';
-  ctx.fillStyle = '#fff';
-  const x = state.source === 'file' ? 10 : -width + 10;
-  const look = !s.face ? 'no face' : !s.live ? 'not live yet' : s.onScreen ? 'looking at screen' : 'looking away';
-  const g = state.engine.gaze;
-  const p = g.last && g.options.mode === 'screen' ? g.target(g.last) : null;
-  const where = p ? ` (${p[0].toFixed(0)}, ${p[1].toFixed(0)} cm, ${g.last.D.toFixed(0)} cm away)` : '';
-  ctx.fillText(`${s.talking ? 'talking' : 'listening'} | ${look}${where} | faces ${s.faces} | hands ${s.hands} | ${res.frame.ms.toFixed(0)} ms`, x, height - 12);
-  ctx.restore();
-}
-
-// ---------------------------------------------------------------------------
 els.startCam.addEventListener('click', startCamera);
 els.fileInput.addEventListener('change', () => startFile(els.fileInput.files[0]));
 els.stop.addEventListener('click', stop);
@@ -402,9 +424,6 @@ els.menuBtn.addEventListener('click', () => {
   els.menuBtn.setAttribute('aria-expanded', String(!els.menu.hidden));
 });
 els.refind.addEventListener('click', findScreen);
-els.debug.addEventListener('change', () => {
-  els.overlay.hidden = !els.debug.checked;
-});
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   els.menu.hidden = true;

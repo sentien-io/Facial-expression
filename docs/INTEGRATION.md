@@ -10,7 +10,7 @@ It runs entirely in the browser (or in Electron) on [MediaPipe](https://github.c
 
 ## Install
 
-Requires Node.js 20 or newer, and a browser with WebGL2 (any current Chrome, Edge, Firefox or Safari).
+Requires Node.js 22.12 or newer, and a browser with WebGL2 (any current Chrome, Edge, Firefox or Safari).
 
 ```bash
 npm install github:sentien-io/Facial-expression
@@ -49,6 +49,10 @@ async function loop() {
 }
 loop();
 ```
+
+The engine analyses at most **15 frames a second** (`fps` option); extra frames are skipped cheaply, so you can call `processFrame` on every video frame. 15 recognises the same reactions as 30 at half the work; below that, fast waves and quick poses are missed or misread. Feed it at least **640×480**: smaller frames save no memory (the trackers resize to 128–256 px themselves) but blur the hands enough to cause false gestures.
+
+MediaPipe runs on the **CPU** first (`delegate: 'auto'`): the same results on every machine and about 130 MB less memory than on the GPU, whose numbers depend on the graphics driver. If the CPU takes more than 60 ms a frame on average (too close to the 66 ms that 15 frames a second allow), the engine moves to the GPU by itself; `engine.delegate` tells which is in use. Pass `delegate: 'CPU'` or `'GPU'` to fix it.
 
 Create **one engine per page** and reuse it (call `engine.close()` when you're done): each one holds GPU resources for two trackers, and browsers allow only a few.
 
@@ -150,7 +154,7 @@ flowchart LR
 | | 👋 🙋 | `wave` `raise_hand` | An open hand swinging side to side; an open hand brought up above the forehead |
 | Two hands | 👏 🙏 🙌 🫶❤️ 🙈 | `clap` `pray` `celebrate` `heart_hands` `see_no_evil` | Palms meeting repeatedly; palms together; both raised; fingertips forming a heart; both over the eyes |
 
-Labels, emoji and groups are in `REACTIONS` (`src/catalog.js`).
+Labels, emoji and groups are in `REACTIONS` (`src/catalog.js`). Events carry the emoji as text; to look the same on every system (older ones, such as Windows 10, lack newer emoji like 🫡 🫢 🫰 🫶), show them as images: `app/emoji.js` has `emojiHTML(emoji, label)` and `app/emoji/` the 43 Noto Emoji SVGs (Apache-2.0). `node scripts/fetch-emoji.mjs` fetches them again after adding a reaction.
 
 ---
 
@@ -177,6 +181,8 @@ Pure JavaScript with no native code: the engine runs in any browser with WebGL2 
 | Used | Version | Licence |
 | --- | --- | --- |
 | [MediaPipe Tasks Vision](https://www.npmjs.com/package/@mediapipe/tasks-vision) and its Hand Landmarker and Face Landmarker models (Google) | 0.10.14; models float16 v1 | Apache-2.0 |
+| [Noto Emoji](https://github.com/googlefonts/noto-emoji) images (app/emoji/; the engine itself only returns emoji text) | v2.051 | Apache-2.0 |
+| [IBM Plex Sans](https://github.com/IBM/plex) and [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) fonts (app/fonts/, via Fontsource) | 5.3.0 | OFL-1.1 |
 | [Electron](https://www.electronjs.org/) (desktop app only) | 45.3.2 | MIT |
 | [electron-builder](https://www.electron.build/) (building the app only) | 26.18.1 | MIT |
 

@@ -11,7 +11,6 @@
   <main class="wrap">
     <div id="stage" class="stage">
       <video id="video" playsinline muted></video>
-      <canvas id="overlay" hidden></canvas>
 
       <section id="intro" class="intro">
         <h1>Reactions</h1>
@@ -20,6 +19,7 @@
           <button id="startCam" class="btn primary">Start camera</button>
           <button id="introSettings" class="btn">Reactions and sensitivity</button>
         </div>
+        <label id="introCameraPick" class="pick" hidden>Camera <select id="introCamera"></select></label>
         <label class="link">Or test with a video file<input id="fileInput" type="file" accept="video/*" hidden /></label>
         <p id="status" class="status" role="status"></p>
       </section>
@@ -42,9 +42,9 @@
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg>
       </button>
       <div id="menu" class="menu" hidden>
+        <label id="menuCameraPick" class="pick" hidden>Camera <select id="menuCamera"></select></label>
         <button id="openSettings" class="btn small">Reactions and sensitivity</button>
         <button id="refind" class="btn small">Find my screen again</button>
-        <label><input id="debug" type="checkbox" /> Show tracking</label>
         <button id="stop" class="btn small">Stop</button>
       </div>
     </div>

@@ -34,7 +34,7 @@ function createWindow() {
     backgroundColor: '#edf1f3',
     icon: path.join(ROOT, 'build', 'icon.png'),
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, sandbox: true },
+    webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false },
   });
   win.removeMenu();
   // links (the Sentien.io credit) open in the normal browser, never inside the app

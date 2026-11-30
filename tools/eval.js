@@ -1,6 +1,7 @@
 // Offline evaluation: run recorded videos through the full reaction engine
 // deterministically, one seeked frame at a time.
 //   await runEval([{ name, url, start: 0, duration: 60, fps: 15, expect: [] }])
+// (and size: [w, h] to scale frames down first)
 // expect: [] means "nothing should be emitted"; a list of reaction names means
 // those should be emitted (in any order) and nothing else.
 import { createReactionEngine } from '../src/index.js';
@@ -8,10 +9,11 @@ import { createReactionEngine } from '../src/index.js';
 const video = document.getElementById('v');
 const rows = document.getElementById('rows');
 let enginePromise = null;
+const scaled = document.createElement('canvas');
 
 async function getEngine() {
   // people in recordings look at an interviewer or their camera, not at this screen
-  enginePromise ??= createReactionEngine({ gaze: { mode: 'facing' } });
+  enginePromise ??= createReactionEngine({ gaze: { mode: 'facing' }, fps: 1000 }); // the clip's own fps decides
   return enginePromise;
 }
 
@@ -21,7 +23,8 @@ const seek = (t) =>
     video.currentTime = t;
   });
 
-export async function runClip({ name, url, start = 0, duration = 30, fps = 15, expect = null }) {
+// size: [w, h] scales each frame down first, like a low-resolution webcam
+export async function runClip({ name, url, start = 0, duration = 30, fps = 15, size = null, expect = null }) {
   const engine = await getEngine();
   engine.reset();
   const buf = await (await fetch(url)).arrayBuffer();
@@ -36,7 +39,14 @@ export async function runClip({ name, url, start = 0, duration = 30, fps = 15, e
   for (let vt = start; vt < end; vt += 1 / fps) {
     await seek(vt);
     const t = base + (vt - start) * 1000;
-    const res = await engine.processFrame(video, t);
+    let source = video;
+    if (size) {
+      scaled.width = size[0];
+      scaled.height = size[1];
+      scaled.getContext('2d').drawImage(video, 0, 0, size[0], size[1]);
+      source = scaled;
+    }
+    const res = await engine.processFrame(source, t);
     stats.frames += 1;
     stats.face += res.state.face ? 1 : 0;
     stats.usable += res.state.faceUsable ? 1 : 0;

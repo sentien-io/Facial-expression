@@ -23,3 +23,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: npm test at 15 fps (the rate the engine runs at)
+        run: npm test
+        env:
+          SIM_FPS: '15'

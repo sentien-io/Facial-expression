@@ -9,5 +9,10 @@ It uses, without modification:
 - MediaPipe Tasks Vision (@mediapipe/tasks-vision 0.10.14) and the MediaPipe Hand
   Landmarker and Face Landmarker models, Copyright Google LLC, Apache License 2.0.
   https://github.com/google-ai-edge/mediapipe
+- Emoji images in app/emoji/ are from Noto Emoji (release v2.051), Copyright
+  Google LLC, Apache License 2.0. https://github.com/googlefonts/noto-emoji
+- Fonts in app/fonts/ are IBM Plex Sans (Copyright IBM Corp.) and Bricolage
+  Grotesque (Copyright the Bricolage Grotesque Project Authors), from Fontsource
+  5.3.0, SIL Open Font License 1.1 (licence texts alongside the fonts).
 - The desktop app is built with Electron (MIT License, Copyright the Electron
   contributors) and electron-builder (MIT License).

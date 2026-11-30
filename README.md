@@ -1,20 +1,46 @@
-# Facial Expression Capture
+<p align="center"><img src="build/icon.png" width="112" alt="" /></p>
 
-**[Facial expression capture by Sentien.io](https://sentien.io)** · by Masum Hasan · Apache-2.0
+<h1 align="center">Facial Expression Capture</h1>
 
-[![CI](https://github.com/sentien-io/Facial-expression/actions/workflows/ci.yml/badge.svg)](https://github.com/sentien-io/Facial-expression/actions/workflows/ci.yml)
+<p align="center"><b>Your webcam turns deliberate reactions into emoji, one emoji per reaction.</b><br />Smile, laugh, nod, wave, give a thumbs up or a heart: it shows. Talking and fidgeting don't.</p>
 
-Your webcam turns deliberate reactions into emoji, **one emoji per reaction**: a smile, a laugh, a nod, a thumbs up, a wave, a heart. It was built for people talking to an AI avatar, so it is tuned for **precision**: talking, blinking, glancing away and everyday gesturing show nothing, and a missed reaction is preferred to a wrong one.
+<p align="center">
+  <a href="https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-Windows.exe"><img src="https://img.shields.io/badge/Download_for_Windows-2b4cdb?style=for-the-badge" alt="Download for Windows" /></a>
+  <a href="https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-macOS.dmg"><img src="https://img.shields.io/badge/Download_for_macOS-2b4cdb?style=for-the-badge" alt="Download for macOS" /></a>
+  <a href="https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-Linux.AppImage"><img src="https://img.shields.io/badge/Download_for_Linux-2b4cdb?style=for-the-badge" alt="Download for Linux" /></a>
+</p>
 
-Everything runs on your computer. No video is uploaded.
+<p align="center">Free and open source · runs offline · no video leaves your computer<br /><a href="https://github.com/sentien-io/Facial-expression/releases/latest">All downloads and release notes</a></p>
+
+<p align="center">
+  <a href="https://sentien.io"><b>Facial expression capture by Sentien.io</b></a> · by Masum Hasan · Apache-2.0<br />
+  <a href="https://github.com/sentien-io/Facial-expression/releases/latest"><img src="https://img.shields.io/github/v/release/sentien-io/Facial-expression?label=latest%20release" alt="Latest release" /></a>
+  <a href="https://github.com/sentien-io/Facial-expression/actions/workflows/ci.yml"><img src="https://github.com/sentien-io/Facial-expression/actions/workflows/ci.yml/badge.svg" alt="Tests" /></a>
+</p>
+
+---
+
+It was built for people talking to an AI avatar, so it is tuned for **precision**: talking, blinking, glancing away and everyday gesturing show nothing, and a missed reaction is preferred to a wrong one. Everything runs on your computer; no video is uploaded.
 
 ## Download
 
-**Windows:** get `FacialExpressionCapture-<version>.exe` from [Releases](https://github.com/sentien-io/Facial-expression/releases) and double-click it. It's one portable file that opens in its own window; there's nothing to install. Windows may warn that the app isn't signed: choose **More info → Run anyway**.
+| System | Download | How to open |
+| --- | --- | --- |
+| **Windows** 10 or 11 | [FacialExpressionCapture-Windows.exe](https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-Windows.exe) | Double-click it. It's one file: nothing to install. |
+| **macOS** 12 or later, Intel and Apple Silicon | [FacialExpressionCapture-macOS.dmg](https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-macOS.dmg) | Open it and drag the app to Applications. |
+| **Linux** x64 | [FacialExpressionCapture-Linux.AppImage](https://github.com/sentien-io/Facial-expression/releases/latest/download/FacialExpressionCapture-Linux.AppImage) | Make it executable (`chmod +x FacialExpressionCapture-Linux.AppImage`), then run it. |
+
+These links always get the newest version. Older versions are on the [Releases](https://github.com/sentien-io/Facial-expression/releases) page.
+
+The apps aren't code-signed yet, so the first time:
+- **Windows** may say it protected your PC: choose **More info → Run anyway**.
+- **macOS** may say the app can't be checked: right-click it, choose **Open**, then **Open** again.
+
+Then press **Start camera** and allow the camera. A short text shows for 5 seconds while the app learns where your screen is.
 
 ## Run from source (Windows, macOS, Linux)
 
-Needs [Node.js](https://nodejs.org/) 20 or newer.
+Needs [Node.js](https://nodejs.org/) 22.12 or newer.
 
 ```bash
 npm install          # also downloads the two MediaPipe models into models/
@@ -58,19 +84,19 @@ The full logic, with diagrams, the list of reactions and how to use the engine i
 | Path | |
 | --- | --- |
 | `src/` | The engine (plain JavaScript modules, no build step) |
-| `app/` | The app: camera view, reactions, settings |
+| `app/` | The app: camera view, reactions, settings, emoji images |
 | `desktop/` | The Electron window for the desktop app |
 | `test/` | Tests and the simulator |
 | `tools/eval.html` | Evaluation on recorded videos |
-| `scripts/` | Local server, model download, icon |
+| `scripts/` | Local server, model and emoji downloads, icon |
 | `docs/` | Integration guide and release notes |
 
 ## Releasing
 
-Push a version tag (`git tag v1.0.0 && git push origin v1.0.0`). GitHub Actions tests the code, builds the Windows `.exe` and publishes a release with the notes in `docs/releases/<tag>.md`.
+Set the version in `package.json`, add `docs/releases/v<version>.md`, then push a tag (`git tag v1.1.0 && git push origin v1.1.0`). GitHub Actions tests the code on all three systems, builds the Windows, macOS and Linux apps, and publishes a release with them and the notes. The files keep fixed names, so the download links above always get the newest release. To try the builds without publishing, run the Release workflow by hand from the Actions tab.
 
 ## Licence and acknowledgements
 
 Apache License 2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 Sentien.io. Author: Masum Hasan.
 
-Built on [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Apache-2.0, `@mediapipe/tasks-vision` 0.10.14 and its hand and face models). The desktop app uses [Electron](https://www.electronjs.org/) 45.3.2 and [electron-builder](https://www.electron.build/) 26.18.1 (both MIT). The finger curl-and-direction idea for hand poses comes from [fingerpose](https://github.com/andypotato/fingerpose) (MIT); no fingerpose code is included.
+Built on [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Apache-2.0, `@mediapipe/tasks-vision` 0.10.14 and its hand and face models). The app bundles its fonts (IBM Plex Sans and Bricolage Grotesque, OFL-1.1) and emoji images, so it looks the same on Windows, macOS and Linux. Emoji images are from [Noto Emoji](https://github.com/googlefonts/noto-emoji) (Apache-2.0, release v2.051), so every system shows the same emoji. The desktop app uses [Electron](https://www.electronjs.org/) 45.3.2 and [electron-builder](https://www.electron.build/) 26.18.1 (both MIT). The finger curl-and-direction idea for hand poses comes from [fingerpose](https://github.com/andypotato/fingerpose) (MIT); no fingerpose code is included.
